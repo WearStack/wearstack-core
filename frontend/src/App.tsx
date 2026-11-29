@@ -1,6 +1,8 @@
 import { useEffect } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AdminPage } from '@/features/admin/AdminPage'
+import { RegisterPage } from '@/features/register/RegisterPage'
+import { ReturnsPage } from '@/features/returns/ReturnsPage'
 import { ChangePasswordPage } from '@/features/auth/ChangePasswordPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { RequireAuth, RequirePermission } from '@/features/auth/RequireAuth'
@@ -61,6 +63,22 @@ export default function App() {
             element={
               <RequirePermission permission="purchase:read">
                 <PurchasesPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="returns"
+            element={
+              <RequirePermission permission="return:create">
+                <ReturnsPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="register"
+            element={
+              <RequirePermission permission="register:manage">
+                <RegisterPage />
               </RequirePermission>
             }
           />

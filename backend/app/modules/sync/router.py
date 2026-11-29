@@ -177,7 +177,9 @@ def _result(db: Session, op: SyncOperation) -> SyncResultOut:
     number = None
     if op.sale_id:
         number = db.scalars(
-            select(GstDocument.number).where(GstDocument.sale_id == op.sale_id)
+            select(GstDocument.number).where(
+                GstDocument.sale_id == op.sale_id, GstDocument.doc_type == "invoice"
+            )
         ).first()
     return SyncResultOut(
         operation_id=op.id,
@@ -235,7 +237,9 @@ def _out(db: Session, op: SyncOperation, with_lines: bool = False) -> OperationO
     number = None
     if op.sale_id:
         number = db.scalars(
-            select(GstDocument.number).where(GstDocument.sale_id == op.sale_id)
+            select(GstDocument.number).where(
+                GstDocument.sale_id == op.sale_id, GstDocument.doc_type == "invoice"
+            )
         ).first()
     lines: list[OperationLine] = []
     if with_lines:

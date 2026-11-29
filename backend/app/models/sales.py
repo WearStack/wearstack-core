@@ -14,6 +14,7 @@ from sqlalchemy import (
     UniqueConstraint,
     Uuid,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -88,13 +89,13 @@ class Payment(UUIDPrimaryKey, Base):
     __tablename__ = "payments"
     __table_args__ = (
         CheckConstraint("amount > 0", name="positive_amount"),
-        CheckConstraint("method IN ('cash','upi','card')", name="method"),
+        CheckConstraint("method IN ('cash','upi','card','credit_note')", name="method"),
         CheckConstraint("status IN ('pending','confirmed','failed')", name="status"),
     )
 
     business_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("businesses.id"), index=True)
     sale_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("sales.id"), index=True)
-    method: Mapped[str] = mapped_column(String(10))
+    method: Mapped[str] = mapped_column(String(12))
     amount: Mapped[Decimal] = mapped_column(Money)
     status: Mapped[str] = mapped_column(String(10))
     reference: Mapped[str | None] = mapped_column(String(100))  # UPI txn id / card approval code
@@ -119,17 +120,31 @@ class InvoiceSequence(UUIDPrimaryKey, Base):
 
 
 class GstDocument(UUIDPrimaryKey, Base):
-    """The legal document for a sale (tax invoice now; credit notes in a later phase)."""
+    """The legal document for a sale (a tax invoice, or a credit note issued for a return)."""
 
     __tablename__ = "gst_documents"
     __table_args__ = (
         UniqueConstraint("business_id", "doc_type", "number", name="uq_gst_documents_number"),
-        UniqueConstraint("sale_id", "doc_type", name="uq_gst_documents_sale"),
+        # A sale has exactly one invoice but may have several credit notes (one per return).
+        Index(
+            "uq_gst_documents_invoice_per_sale",
+            "sale_id",
+            unique=True,
+            postgresql_where=text("doc_type = 'invoice'"),
+        ),
+        Index(
+            "uq_gst_documents_return",
+            "return_id",
+            unique=True,
+            postgresql_where=text("return_id IS NOT NULL"),
+        ),
     )
 
     business_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("businesses.id"), index=True)
     store_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("stores.id"), index=True)
     sale_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("sales.id"))
+    # Set on credit notes: the return this document was issued for.
+    return_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("sale_returns.id"))
     doc_type: Mapped[str] = mapped_column(String(20))
     number: Mapped[str] = mapped_column(String(16))  # GST caps invoice numbers at 16 characters
     financial_year: Mapped[str] = mapped_column(String(7))

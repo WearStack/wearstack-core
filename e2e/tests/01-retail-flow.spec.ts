@@ -75,7 +75,7 @@ test.describe.serial('first day in the shop', () => {
     await page.getByLabel('Phone').fill('9876543210')
     await page.getByLabel('State code').fill('29')
     await page.getByRole('button', { name: 'Add customer' }).click()
-    await expect(page.getByRole('cell', { name: 'Asha Rao' })).toBeVisible()
+    await expect(page.getByRole('cell', { name: 'Asha Rao', exact: true })).toBeVisible()
   })
 
   test('POS: scanning prices GST exactly; payment must be exact and UPI needs a reference', async () => {
@@ -167,8 +167,11 @@ test.describe.serial('first day in the shop', () => {
     for (const group of ['MAIN', 'CATALOGUE', 'RELATIONSHIPS', 'INSIGHTS', 'SETTINGS']) {
       await expect(page.getByRole('navigation', { name: 'Main' })).toContainText(group)
     }
-    await expect(page.getByText('Returns')).toBeVisible() // arrives in a later release
-    await expect(page.locator('[aria-disabled="true"]')).toContainText('Soon')
+    // Returns and the cash register are real pages now, not "coming soon" placeholders.
+    const menu = page.getByRole('navigation', { name: 'Main' })
+    await expect(menu.getByRole('link', { name: 'Returns', exact: true })).toBeVisible()
+    await expect(menu.getByRole('link', { name: 'Register', exact: true })).toBeVisible()
+    await expect(page.locator('[aria-disabled="true"]')).toHaveCount(0)
 
     // Today's two sales, with an honest message when there is no earlier day to compare with.
     const revenue = page.getByText('TOTAL REVENUE', { exact: true }).locator('xpath=..')
@@ -197,7 +200,7 @@ test.describe.serial('first day in the shop', () => {
 
   test('reports: sales totals, GST by rate, and stock agree with what was sold', async () => {
     await nav('Reports')
-    await expect(page.getByText('TOTAL BILLED', { exact: true }).locator('xpath=..')).toContainText('₹2,598.00')
+    await expect(page.getByText('NET SALES', { exact: true }).locator('xpath=..')).toContainText('₹2,598.00')
     await expect(page.getByText('ORDERS', { exact: true }).locator('xpath=..')).toContainText('2')
     await expect(page.getByText(/UPI ₹1,299\.00/)).toBeVisible()
     await expect(page.getByText(/CASH ₹1,299\.00/)).toBeVisible()
@@ -210,7 +213,7 @@ test.describe.serial('first day in the shop', () => {
 
   test('reports: CSV and PDF downloads contain the real data', async () => {
     await page.getByRole('tab', { name: 'Sales' }).click()
-    await expect(page.getByText('TOTAL BILLED', { exact: true })).toBeVisible()
+    await expect(page.getByText('NET SALES', { exact: true })).toBeVisible()
     const [csv] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('button', { name: 'Download CSV' }).click(),

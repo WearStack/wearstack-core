@@ -18,6 +18,8 @@ from app.models.iam import (
 from app.models.inventory import Inventory, StockMovement
 from app.models.parties import Customer, Supplier
 from app.models.purchasing import Purchase, PurchaseItem
+from app.models.register import RegisterEntry, RegisterSession
+from app.models.returns import Refund, ReturnItem, SaleReturn
 from app.models.sales import GstDocument, InvoiceSequence, Payment, Sale, SaleItem
 from app.models.sync import SyncOperation
 from app.models.tenancy import Business, Device, Store
@@ -40,9 +42,14 @@ __all__ = [
     "Purchase",
     "PurchaseItem",
     "RefreshToken",
+    "Refund",
+    "RegisterEntry",
+    "RegisterSession",
+    "ReturnItem",
     "Role",
     "RolePermission",
     "Sale",
+    "SaleReturn",
     "SaleItem",
     "StockMovement",
     "Store",

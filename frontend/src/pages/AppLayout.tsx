@@ -24,6 +24,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
       { to: '/', label: 'Overview', glyph: '▦', end: true },
       { to: '/pos', label: 'Point of Sale', glyph: '🛒', permission: 'sale:create' },
       { to: '/sync', label: 'Sync', glyph: '⇅', permission: 'sale:create' },
+      { to: '/register', label: 'Register', glyph: '▤', permission: 'register:manage' },
     ],
   },
   {
@@ -38,7 +39,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
     title: 'RELATIONSHIPS',
     items: [
       { to: '/customers', label: 'Customers', glyph: '♙', permission: 'customer:read' },
-      { to: '/returns', label: 'Returns', glyph: '↻', soon: true },
+      { to: '/returns', label: 'Returns', glyph: '↻', permission: 'return:create' },
     ],
   },
   {

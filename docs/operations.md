@@ -83,6 +83,36 @@ There is **no self-signup**. Accounts are created only by an administrator, on t
 - **Not built yet:** email invitations and "forgot password" by email. For now an administrator
   resets the password.
 
+## Returns, exchanges and credit notes
+
+Open **Returns**, find the sale by invoice number (printed on the receipt), customer name or phone,
+choose the quantity of each line to take back, then settle:
+
+- **The refund is the price the customer actually paid** on that invoice line (after any discount),
+  at the GST rate printed on that invoice, never today's price. Returning a line in several parts
+  adds up to exactly the line's total.
+- Every return gets a numbered **credit note** with a PDF, in its own gap-free series (for example
+  `CMAIN/2627/00001`). The original invoice is never edited.
+- Mark damaged goods **not restocked**: they are refunded but do not go back on the shelf, and the
+  shop keeps the loss in its cost of goods. Restocked goods go back through the stock ledger.
+- **Exchange:** tick *This is an exchange*, add the replacement goods. The credit note is set
+  against the new invoice; the customer pays any difference, or is refunded if the new goods are
+  cheaper. Refunds can be cash, UPI or card (UPI and card need the reference), split if needed.
+- A return can never refund more than was paid, and the same item cannot be returned twice, even
+  from two tills at once.
+- Sales older than the return window (30 days; `RETURN_WINDOW_DAYS`) need a manager (the
+  `return:override` permission).
+- Returns need a connection, as they change stock and the invoice records.
+
+## Cash register
+
+Each store has one drawer. **Register** shows the open shift: opening float, cash sales, pay-ins,
+pay-outs, cash refunds and the **expected cash**, all worked out from the records. At closing, enter
+the cash counted; a difference must be explained in a note and is kept with the shift. A closed
+shift cannot be changed. Only cash counts: UPI, card and credit-note payments never enter the
+drawer. A sale synced from an offline till counts in the shift that is open when it reaches the
+server.
+
 ## Offline selling
 
 Each till (a browser that has signed in once) keeps a copy of the catalogue, prices, barcodes,
@@ -117,8 +147,9 @@ stock and customers on the device, and can keep selling when the internet or the
 ## Things to know
 
 - Sales, invoices, payments and the stock ledger cannot be edited or deleted, even with SQL.
-  Corrections are new documents (returns and credit notes arrive in a later release).
-- Reports count sales only; returns are subtracted once they exist. "Gross margin" excludes
-  expenses.
+  Corrections are new documents: returns, refunds and credit notes.
+- Reports are net of returns. A credit note counts on the day it is issued (as GST does), not on
+  the day of the original sale. Cost of goods is reduced only for returned goods that went back on
+  the shelf. "Gross margin" excludes expenses.
 - Login attempts are not rate limited yet; put the app behind a firewall or a rate-limiting
   proxy if it is exposed to the internet.

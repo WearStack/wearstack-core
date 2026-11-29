@@ -11,9 +11,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { CustomerHistoryPanel } from '@/features/returns/CustomerHistoryPanel'
 import { api } from '@/lib/api'
 import type { Customer } from '@/lib/types'
 import { useAuthStore } from '@/stores/auth'
+import { Fragment } from 'react'
 
 const EMPTY = {
   name: '',
@@ -29,6 +31,8 @@ export function CustomersPage() {
   const canWrite = useAuthStore((s) => s.can('customer:write'))
   const [q, setQ] = useState('')
   const [f, setF] = useState(EMPTY)
+  const [openId, setOpenId] = useState<string | null>(null)
+  const canHistory = useAuthStore((s) => s.can('sale:read'))
   const customers = useQuery({
     queryKey: ['customers', q],
     queryFn: () => api<Customer[]>(`/customers?limit=200${q ? `&q=${encodeURIComponent(q)}` : ''}`),
@@ -64,7 +68,7 @@ export function CustomersPage() {
       <div>
         <h1 className="text-2xl font-semibold text-ws-ink">Customers</h1>
         <p className="text-sm text-ws-muted">
-          Customer profiles for billing and, later, purchase history.
+          Customer profiles for billing, with each customer's purchase and return history.
         </p>
       </div>
       <div className="rounded-xl border border-ws-line bg-white p-4">
@@ -81,16 +85,39 @@ export function CustomersPage() {
               <TableHead>Phone</TableHead>
               <TableHead>GSTIN</TableHead>
               <TableHead>Offers</TableHead>
+              {canHistory && <TableHead className="text-right">Purchases</TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
             {customers.data?.map((c) => (
-              <TableRow key={c.id}>
-                <TableCell className="font-medium text-ws-ink">{c.name}</TableCell>
-                <TableCell>{c.phone ?? '—'}</TableCell>
-                <TableCell>{c.gstin ?? '—'}</TableCell>
-                <TableCell>{c.marketing_consent ? 'Opted in' : 'No'}</TableCell>
-              </TableRow>
+              <Fragment key={c.id}>
+                <TableRow>
+                  <TableCell className="font-medium text-ws-ink">{c.name}</TableCell>
+                  <TableCell>{c.phone ?? '—'}</TableCell>
+                  <TableCell>{c.gstin ?? '—'}</TableCell>
+                  <TableCell>{c.marketing_consent ? 'Opted in' : 'No'}</TableCell>
+                  {canHistory && (
+                    <TableCell className="text-right">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        aria-expanded={openId === c.id}
+                        aria-label={`History of ${c.name}`}
+                        onClick={() => setOpenId(openId === c.id ? null : c.id)}
+                      >
+                        {openId === c.id ? 'Hide' : 'History'}
+                      </Button>
+                    </TableCell>
+                  )}
+                </TableRow>
+                {openId === c.id && (
+                  <TableRow>
+                    <TableCell colSpan={5} className="bg-ws-bg/40 whitespace-normal">
+                      <CustomerHistoryPanel customerId={c.id} />
+                    </TableCell>
+                  </TableRow>
+                )}
+              </Fragment>
             ))}
           </TableBody>
         </Table>

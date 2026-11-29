@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     offline_block_hours: int = 72  # stop offline selling when it is older than this
     offline_max_sale_age_days: int = 7  # older offline sales need a manager to review them
     sync_batch_max: int = 50
+    # Returns after this many days need the return:override permission (a manager's decision).
+    return_window_days: int = 30
     media_dir: str = "media"
     max_image_bytes: int = 5 * 1024 * 1024
     cors_origins: list[str] = ["http://localhost:5173"]

@@ -10,9 +10,14 @@ from app.models import InvoiceSequence
 MAX_LENGTH = 16  # GST rule: an invoice number may be at most 16 characters
 
 
-def format_number(store_code: str, financial_year: str, n: int) -> str:
+def format_number(store_code: str, financial_year: str, n: int, doc_type: str = "invoice") -> str:
     prefix = re.sub(r"[^A-Z0-9]", "", store_code.upper())[:4] or "INV"
-    number = f"{prefix}/{financial_year[2:4]}-{financial_year[5:7]}/{n:05d}"
+    if doc_type == "credit_note":
+        # A separate series, marked with a leading "C". The year is written compactly so the
+        # number still fits in 16 characters: CMAIN/2627/00001
+        number = f"C{prefix}/{financial_year[2:4]}{financial_year[5:7]}/{n:05d}"
+    else:
+        number = f"{prefix}/{financial_year[2:4]}-{financial_year[5:7]}/{n:05d}"
     if len(number) > MAX_LENGTH:
         raise ValueError(f"Invoice number {number!r} exceeds {MAX_LENGTH} characters")
     return number
@@ -51,4 +56,4 @@ def next_number(
         .with_for_update()
     ).scalar_one()
     seq.last_number += 1
-    return format_number(store_code, financial_year, seq.last_number)
+    return format_number(store_code, financial_year, seq.last_number, doc_type)

@@ -18,6 +18,7 @@ PERMISSIONS: dict[str, str] = {
     "sale:read": "View sales and invoices",
     "sale:discount": "Apply discounts above the standard limit",
     "return:create": "Process returns and exchanges",
+    "return:override": "Accept returns after the return window has passed",
     "customer:read": "View customers",
     "customer:write": "Create and edit customers",
     "report:read": "View reports",

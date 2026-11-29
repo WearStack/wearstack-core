@@ -1,16 +1,17 @@
 import uuid
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import AuthContext, require_permission
 from app.db.session import get_db
-from app.models import Customer
+from app.models import Customer, GstDocument, ReturnItem, Sale, SaleItem, SaleReturn
 from app.services.audit import record_audit
 
 router = APIRouter(prefix="/customers", tags=["customers"])
@@ -136,3 +137,178 @@ def update_customer(
     )
     db.commit()
     return customer
+
+
+class HistoryLine(BaseModel):
+    product_name: str
+    variant_label: str
+    quantity: int
+    quantity_returned: int
+    line_total: Decimal
+
+
+class HistoryPurchase(BaseModel):
+    sale_id: uuid.UUID
+    invoice_number: str
+    sold_at: datetime
+    total: Decimal
+    returned_total: Decimal
+    lines: list[HistoryLine]
+
+
+class HistoryReturn(BaseModel):
+    return_id: uuid.UUID
+    credit_note_number: str
+    original_invoice_number: str
+    issued_at: datetime
+    return_type: str
+    total: Decimal
+
+
+class HistorySummary(BaseModel):
+    orders: int
+    billed_total: Decimal
+    returned_total: Decimal
+    net_spend: Decimal
+    average_order: Decimal
+    first_purchase: datetime | None
+    last_purchase: datetime | None
+
+
+class CustomerHistory(BaseModel):
+    customer: CustomerOut
+    summary: HistorySummary
+    purchases: list[HistoryPurchase]
+    returns: list[HistoryReturn]
+
+
+@router.get("/{customer_id}/history", response_model=CustomerHistory)
+def history(
+    customer_id: uuid.UUID,
+    limit: int = Query(25, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    ctx: AuthContext = Depends(require_permission("customer:read")),
+    db: Session = Depends(get_db),
+) -> CustomerHistory:
+    """What this customer has bought and returned, in the stores the viewer works in."""
+    if "sale:read" not in ctx.permissions:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "You do not have permission to view sales")
+    customer = _get(db, ctx, customer_id)
+    mine = (
+        Sale.business_id == ctx.business_id,
+        Sale.customer_id == customer.id,
+        Sale.store_id.in_(ctx.store_ids),
+    )
+    orders, billed, first, last = db.execute(
+        select(
+            func.count(Sale.id),
+            func.coalesce(func.sum(Sale.grand_total), 0),
+            func.min(Sale.sold_at),
+            func.max(Sale.sold_at),
+        ).where(*mine)
+    ).one()
+    returned = db.scalar(
+        select(func.coalesce(func.sum(SaleReturn.total), 0)).where(
+            SaleReturn.business_id == ctx.business_id,
+            SaleReturn.customer_id == customer.id,
+            SaleReturn.store_id.in_(ctx.store_ids),
+        )
+    )
+    billed, returned = Decimal(billed), Decimal(returned or 0)
+    net = billed - returned
+    sales = list(
+        db.scalars(
+            select(Sale).where(*mine).order_by(Sale.sold_at.desc()).limit(limit).offset(offset)
+        )
+    )
+    sale_ids = [x.id for x in sales]
+    invoices = {
+        d.sale_id: d.number
+        for d in db.scalars(
+            select(GstDocument).where(
+                GstDocument.sale_id.in_(sale_ids), GstDocument.doc_type == "invoice"
+            )
+        )
+    }
+    items = db.scalars(
+        select(SaleItem).where(SaleItem.sale_id.in_(sale_ids)).order_by(SaleItem.line_no)
+    ).all()
+    item_returned = dict(
+        db.execute(
+            select(ReturnItem.sale_item_id, func.sum(ReturnItem.quantity))
+            .where(ReturnItem.sale_item_id.in_([i.id for i in items]))
+            .group_by(ReturnItem.sale_item_id)
+        ).all()
+    )
+    sale_returned = dict(
+        db.execute(
+            select(SaleReturn.original_sale_id, func.sum(SaleReturn.total))
+            .where(SaleReturn.original_sale_id.in_(sale_ids))
+            .group_by(SaleReturn.original_sale_id)
+        ).all()
+    )
+    purchases = [
+        HistoryPurchase(
+            sale_id=x.id,
+            invoice_number=invoices[x.id],
+            sold_at=x.sold_at,
+            total=x.grand_total,
+            returned_total=sale_returned.get(x.id, Decimal("0.00")),
+            lines=[
+                HistoryLine(
+                    product_name=i.product_name,
+                    variant_label=i.variant_label,
+                    quantity=i.quantity,
+                    quantity_returned=int(item_returned.get(i.id, 0)),
+                    line_total=i.line_total,
+                )
+                for i in items
+                if i.sale_id == x.id
+            ],
+        )
+        for x in sales
+    ]
+    credit_rows = db.execute(
+        select(SaleReturn, GstDocument.number)
+        .join(GstDocument, GstDocument.return_id == SaleReturn.id)
+        .where(
+            SaleReturn.business_id == ctx.business_id,
+            SaleReturn.customer_id == customer.id,
+            SaleReturn.store_id.in_(ctx.store_ids),
+        )
+        .order_by(SaleReturn.issued_at.desc())
+        .limit(limit)
+    ).all()
+    original_numbers = {
+        d.sale_id: d.number
+        for d in db.scalars(
+            select(GstDocument).where(
+                GstDocument.sale_id.in_([r.original_sale_id for r, _ in credit_rows]),
+                GstDocument.doc_type == "invoice",
+            )
+        )
+    }
+    return CustomerHistory(
+        customer=CustomerOut.model_validate(customer),
+        summary=HistorySummary(
+            orders=int(orders),
+            billed_total=billed,
+            returned_total=returned,
+            net_spend=net,
+            average_order=(net / orders).quantize(Decimal("0.01")) if orders else Decimal("0.00"),
+            first_purchase=first,
+            last_purchase=last,
+        ),
+        purchases=purchases,
+        returns=[
+            HistoryReturn(
+                return_id=r.id,
+                credit_note_number=number,
+                original_invoice_number=original_numbers[r.original_sale_id],
+                issued_at=r.issued_at,
+                return_type=r.return_type,
+                total=r.total,
+            )
+            for r, number in credit_rows
+        ],
+    )

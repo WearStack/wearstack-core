@@ -37,6 +37,9 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.ruff.lint.per-file-ignores]
 "app/seed_demo.py" = ["E501"]  # dense demo-data tables
+# Fixtures reused from test_sales are imported, then taken as arguments (which looks like a redefinition).
+"tests/test_returns.py" = ["F811"]
+"tests/test_register.py" = ["F811"]
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = [

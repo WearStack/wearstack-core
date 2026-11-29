@@ -13,7 +13,9 @@ from app.modules.catalog import images, lookups, products
 from app.modules.customers.router import router as customers_router
 from app.modules.inventory.router import router as inventory_router
 from app.modules.purchasing.router import router as purchasing_router
+from app.modules.register.router import router as register_router
 from app.modules.reports.router import router as reports_router
+from app.modules.returns.router import router as returns_router
 from app.modules.roles.router import router as roles_router
 from app.modules.sales.router import router as sales_router
 from app.modules.setup.router import router as setup_router
@@ -55,6 +57,8 @@ def create_app() -> FastAPI:
         inventory_router,
         customers_router,
         sales_router,
+        returns_router,
+        register_router,
         purchasing_router,
         reports_router,
         sync_router,

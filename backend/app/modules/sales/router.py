@@ -27,7 +27,9 @@ IST = ZoneInfo("Asia/Kolkata")
 
 
 def _detail(db: Session, sale: Sale, replayed: bool = False) -> SaleOut:
-    doc = db.scalars(select(GstDocument).where(GstDocument.sale_id == sale.id)).one()
+    doc = db.scalars(
+        select(GstDocument).where(GstDocument.sale_id == sale.id, GstDocument.doc_type == "invoice")
+    ).one()
     items = db.scalars(
         select(SaleItem).where(SaleItem.sale_id == sale.id).order_by(SaleItem.line_no)
     ).all()
@@ -134,7 +136,9 @@ def list_sales(
     db: Session = Depends(get_db),
 ) -> list[SaleSummary]:
     ctx.require_store(store_id)
-    stmt = select(Sale, GstDocument.number).join(GstDocument, GstDocument.sale_id == Sale.id)
+    stmt = select(Sale, GstDocument.number).join(
+        GstDocument, (GstDocument.sale_id == Sale.id) & (GstDocument.doc_type == "invoice")
+    )
     stmt = stmt.where(Sale.business_id == ctx.business_id, Sale.store_id == store_id)
     if day:
         start = datetime.combine(day, time.min, tzinfo=IST)
@@ -168,7 +172,9 @@ def invoice_pdf(
     db: Session = Depends(get_db),
 ) -> Response:
     sale = _get_sale(db, ctx, sale_id)
-    doc = db.scalars(select(GstDocument).where(GstDocument.sale_id == sale.id)).one()
+    doc = db.scalars(
+        select(GstDocument).where(GstDocument.sale_id == sale.id, GstDocument.doc_type == "invoice")
+    ).one()
     items = list(
         db.scalars(select(SaleItem).where(SaleItem.sale_id == sale.id).order_by(SaleItem.line_no))
     )

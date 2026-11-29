@@ -243,8 +243,13 @@ export function ReportsPage() {
       {report.isLoading && <p className="text-sm text-ws-muted">Loading…</p>}
 
       {report.data && tab === 'sales' && report.data.totals && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Kpi label="Total billed" value={formatMoney(report.data.totals.total)} tone="orange" />
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <Kpi
+            label="Net sales"
+            value={formatMoney(report.data.totals.net)}
+            tone="orange"
+            sub={`${formatMoney(report.data.totals.total)} billed, ${formatMoney(report.data.totals.returns)} returned`}
+          />
           <Kpi label="Orders" value={String(report.data.totals.orders)} tone="blue" />
           <Kpi label="Average order" value={formatMoney(String(meta.average_order_value ?? 0))} />
           <Kpi
@@ -262,9 +267,9 @@ export function ReportsPage() {
       )}
       {salesRows.length > 1 && (
         <BarChart
-          title="Total billed"
+          title="Net sales"
           labels={salesRows.map((r) => String(r.period))}
-          values={salesRows.map((r) => Number(r.total))}
+          values={salesRows.map((r) => Number(r.net))}
         />
       )}
       {tab === 'sales' &&

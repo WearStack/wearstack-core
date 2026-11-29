@@ -20,7 +20,7 @@ Derived from `wearstack_project_brief.md`. Status: **draft for review**.
 | D3 | UPI/card handling | Phase 3 | Manual cashier confirmation (initial) vs. gateway integration (later). |
 | D4 | Celery/Redis/S3 in Release 1 | Phase 0 | **RESOLVED:** defer. Synchronous reports, local/optional image storage first. |
 | D5 | Repo layout | Phase 0 | **RESOLVED:** monorepo — `backend/`, `frontend/`, `docs/`, `datahouse/`. |
-| D6 | GST rules source | Phase 3 | Confirm current HSN/rate/place-of-supply rules with a GST professional before finalising. |
+| D6 | GST rules source | Phase 3 (still open: also confirm credit-note numbering/format and the GST treatment of exchanges) | Confirm current HSN/rate/place-of-supply rules with a GST professional before finalising. |
 
 ## 3. Phases
 
@@ -66,7 +66,8 @@ Derived from `wearstack_project_brief.md`. Status: **draft for review**.
 - Conflict detection/reporting (D2); sync status screen (pending / success / failed / conflict).
 - **Exit:** sales made offline sync exactly once; stock conflicts surfaced, not overwritten.
 
-### Phase 6 — Returns, Exchanges, Cash Register (Release 2)
+### Phase 6 — Returns, Exchanges, Cash Register (Release 2) — BUILT 2026-11-29
+Decisions taken: a refund is the **price paid** on the original invoice line (after discount) at the invoice's GST rate; returns/register are online-only; one open register per store; credit notes are a separate gap-free series (`CMAIN/2627/00001`, 16 characters); returns older than 30 days need `return:override` (configurable, `RETURN_WINDOW_DAYS`).
 - `sale_returns`, `return_items`, `refunds`; credit notes via `gst_documents`.
 - Look up original invoice, partial returns, size/colour exchange, price-difference settlement.
 - Return reasons; stock restored through ledger movements.

@@ -8,9 +8,10 @@ interface Props {
   rows: PaymentRow[]
   onChange: (rows: PaymentRow[]) => void
   total: string | undefined
+  title?: string
 }
 
-export function Payments({ rows, onChange, total }: Props) {
+export function Payments({ rows, onChange, total, title = 'Payment' }: Props) {
   const totalPaise = total ? toPaise(total) : null
   const paid = paymentsPaise(rows)
   const remaining = totalPaise !== null && paid !== null ? totalPaise - paid : null
@@ -29,7 +30,7 @@ export function Payments({ rows, onChange, total }: Props) {
 
   return (
     <div className="rounded-xl border border-ws-line bg-white p-4">
-      <h2 className="mb-3 font-semibold text-ws-ink">Payment</h2>
+      <h2 className="mb-3 font-semibold text-ws-ink">{title}</h2>
       <div className="mb-3 flex gap-2">
         {(['cash', 'upi', 'card'] as const).map((m) => (
           <Button key={m} size="sm" variant="outline" disabled={!total} onClick={() => add(m)}>

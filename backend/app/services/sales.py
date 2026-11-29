@@ -85,6 +85,9 @@ class SaleOptions:
     allow_inactive: bool = False
     shortfall_reason: str | None = None
     resolver_id: uuid.UUID | None = None
+    # An exchange: this much of the total is settled by a credit note instead of by payments.
+    credit_applied: Decimal = ZERO
+    credit_reference: str | None = None
 
 
 def find_existing(db: Session, business_id: uuid.UUID, key: uuid.UUID) -> Sale | None:
@@ -116,7 +119,7 @@ def create_sale(
             raise SaleError(409, "This idempotency key was already used for a different sale")
         return existing, True
     try:
-        sale = _create(db, ctx, body, now, issued_at, options)
+        sale = create_sale_in_transaction(db, ctx, body, now, issued_at, options)
         db.commit()
         return sale, False
     except IntegrityError:
@@ -259,7 +262,7 @@ def price_sale(
     )
 
 
-def _create(
+def create_sale_in_transaction(
     db: Session,
     ctx: AuthContext,
     body: SaleIn,
@@ -275,7 +278,8 @@ def _create(
     items = [i for i, _ in lines]
     grand_total = priced.grand_total
 
-    paid = sum((p.amount for p in body.payments), ZERO)
+    credit = options.credit_applied if options else ZERO
+    paid = sum((p.amount for p in body.payments), ZERO) + credit
     if paid != grand_total:
         raise SaleError(
             422, f"Payments total {paid} but the sale total is {grand_total}; they must match"
@@ -364,6 +368,18 @@ def _create(
                 amount=p.amount,
                 status="confirmed",  # the cashier confirmed it and supplied the reference
                 reference=p.reference.strip() if p.reference else None,
+            )
+        )
+
+    if credit > 0:
+        db.add(
+            Payment(
+                business_id=ctx.business_id,
+                sale_id=sale.id,
+                method="credit_note",
+                amount=credit,
+                status="confirmed",
+                reference=options.credit_reference if options else None,
             )
         )
 
