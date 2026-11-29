@@ -1,3 +1,4 @@
+from decimal import Decimal
 from functools import lru_cache
 from typing import Literal
 
@@ -31,6 +32,17 @@ class Settings(BaseSettings):
     sync_batch_max: int = 50
     # Returns after this many days need the return:override permission (a manager's decision).
     return_window_days: int = 30
+    # Loyalty: points earned per Rs.100 of net spend, and what one point is worth when redeemed.
+    # The default (1 point per Rs.100, 1 point = Rs.1) is about a 1% reward.
+    loyalty_points_per_100: int = 1
+    loyalty_rupees_per_point: Decimal = Decimal("1.00")
+    # Customer segments.
+    segment_lapsed_days: int = 90
+    segment_high_value_rupees: Decimal = Decimal("10000")
+    segment_repeat_orders: int = 2
+    # Added to every campaign message: customers must always be told how to opt out.
+    campaign_footer: str = "Reply STOP to stop receiving our offers."
+    campaign_max_recipients: int = 2000
     media_dir: str = "media"
     max_image_bytes: int = 5 * 1024 * 1024
     cors_origins: list[str] = ["http://localhost:5173"]

@@ -11,6 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { SegmentsPanel } from '@/features/customers/SegmentsPanel'
 import { CustomerHistoryPanel } from '@/features/returns/CustomerHistoryPanel'
 import { api } from '@/lib/api'
 import type { Customer } from '@/lib/types'
@@ -32,6 +33,7 @@ export function CustomersPage() {
   const [q, setQ] = useState('')
   const [f, setF] = useState(EMPTY)
   const [openId, setOpenId] = useState<string | null>(null)
+  const [tab, setTab] = useState<'list' | 'segments'>('list')
   const canHistory = useAuthStore((s) => s.can('sale:read'))
   const customers = useQuery({
     queryKey: ['customers', q],
@@ -71,61 +73,84 @@ export function CustomersPage() {
           Customer profiles for billing, with each customer's purchase and return history.
         </p>
       </div>
-      <div className="rounded-xl border border-ws-line bg-white p-4">
-        <Input
-          className="mb-3 max-w-sm"
-          placeholder="Search name or phone…"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Phone</TableHead>
-              <TableHead>GSTIN</TableHead>
-              <TableHead>Offers</TableHead>
-              {canHistory && <TableHead className="text-right">Purchases</TableHead>}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {customers.data?.map((c) => (
-              <Fragment key={c.id}>
-                <TableRow>
-                  <TableCell className="font-medium text-ws-ink">{c.name}</TableCell>
-                  <TableCell>{c.phone ?? '—'}</TableCell>
-                  <TableCell>{c.gstin ?? '—'}</TableCell>
-                  <TableCell>{c.marketing_consent ? 'Opted in' : 'No'}</TableCell>
-                  {canHistory && (
-                    <TableCell className="text-right">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        aria-expanded={openId === c.id}
-                        aria-label={`History of ${c.name}`}
-                        onClick={() => setOpenId(openId === c.id ? null : c.id)}
-                      >
-                        {openId === c.id ? 'Hide' : 'History'}
-                      </Button>
-                    </TableCell>
-                  )}
-                </TableRow>
-                {openId === c.id && (
+      {canHistory && (
+        <div role="tablist" className="flex gap-1 border-b border-ws-line">
+          {(
+            [
+              ['list', 'Customers'],
+              ['segments', 'Segments'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+              className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${tab === id ? 'border-ws-orange text-ws-ink' : 'border-transparent text-ws-muted'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {tab === 'segments' && canHistory && <SegmentsPanel />}
+      {tab === 'list' && (
+        <div className="rounded-xl border border-ws-line bg-white p-4">
+          <Input
+            className="mb-3 max-w-sm"
+            placeholder="Search name or phone…"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Phone</TableHead>
+                <TableHead>GSTIN</TableHead>
+                <TableHead>Offers</TableHead>
+                {canHistory && <TableHead className="text-right">Purchases</TableHead>}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {customers.data?.map((c) => (
+                <Fragment key={c.id}>
                   <TableRow>
-                    <TableCell colSpan={5} className="bg-ws-bg/40 whitespace-normal">
-                      <CustomerHistoryPanel customerId={c.id} />
-                    </TableCell>
+                    <TableCell className="font-medium text-ws-ink">{c.name}</TableCell>
+                    <TableCell>{c.phone ?? '—'}</TableCell>
+                    <TableCell>{c.gstin ?? '—'}</TableCell>
+                    <TableCell>{c.marketing_consent ? 'Opted in' : 'No'}</TableCell>
+                    {canHistory && (
+                      <TableCell className="text-right">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          aria-expanded={openId === c.id}
+                          aria-label={`History of ${c.name}`}
+                          onClick={() => setOpenId(openId === c.id ? null : c.id)}
+                        >
+                          {openId === c.id ? 'Hide' : 'History'}
+                        </Button>
+                      </TableCell>
+                    )}
                   </TableRow>
-                )}
-              </Fragment>
-            ))}
-          </TableBody>
-        </Table>
-        {customers.data?.length === 0 && (
-          <p className="py-6 text-center text-sm text-ws-muted">No customers yet.</p>
-        )}
-      </div>
-      {canWrite && (
+                  {openId === c.id && (
+                    <TableRow>
+                      <TableCell colSpan={5} className="bg-ws-bg/40 whitespace-normal">
+                        <CustomerHistoryPanel customerId={c.id} />
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </Fragment>
+              ))}
+            </TableBody>
+          </Table>
+          {customers.data?.length === 0 && (
+            <p className="py-6 text-center text-sm text-ws-muted">No customers yet.</p>
+          )}
+        </div>
+      )}
+      {tab === 'list' && canWrite && (
         <Card>
           <CardHeader>
             <CardTitle className="text-ws-ink">Add customer</CardTitle>

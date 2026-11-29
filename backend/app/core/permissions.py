@@ -21,7 +21,12 @@ PERMISSIONS: dict[str, str] = {
     "return:override": "Accept returns after the return window has passed",
     "customer:read": "View customers",
     "customer:write": "Create and edit customers",
+    "loyalty:manage": "Adjust customers' loyalty points by hand",
     "report:read": "View reports",
+    "campaign:read": "View marketing campaigns",
+    "campaign:write": "Create marketing campaigns and mark messages as sent",
+    "expense:read": "View expenses and the profit and loss report",
+    "expense:write": "Record and void expenses",
     "register:manage": "Open and close the cash register",
     "sync:resolve": "Resolve offline sync conflicts and see all devices' sales",
 }
@@ -30,7 +35,9 @@ _ALL = set(PERMISSIONS)
 
 DEFAULT_ROLES: dict[str, set[str]] = {
     "Owner": _ALL,
-    "Manager": _ALL - {"user:write", "role:write", "store:write", "audit:read"},
+    # Expenses (rent, salaries) are sensitive: an Owner grants them to a manager deliberately.
+    "Manager": _ALL
+    - {"user:write", "role:write", "store:write", "audit:read", "expense:read", "expense:write"},
     "Cashier": {
         "product:read",
         "inventory:read",

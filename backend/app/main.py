@@ -9,9 +9,12 @@ from app.db.session import engine
 from app.modules.auditlog import router as audit_router
 from app.modules.auth.router import router as auth_router
 from app.modules.business.router import router as business_router
+from app.modules.campaigns.router import router as campaigns_router
 from app.modules.catalog import images, lookups, products
 from app.modules.customers.router import router as customers_router
+from app.modules.expenses.router import router as expenses_router
 from app.modules.inventory.router import router as inventory_router
+from app.modules.loyalty.router import router as loyalty_router
 from app.modules.purchasing.router import router as purchasing_router
 from app.modules.register.router import router as register_router
 from app.modules.reports.router import router as reports_router
@@ -59,6 +62,9 @@ def create_app() -> FastAPI:
         sales_router,
         returns_router,
         register_router,
+        expenses_router,
+        loyalty_router,
+        campaigns_router,
         purchasing_router,
         reports_router,
         sync_router,

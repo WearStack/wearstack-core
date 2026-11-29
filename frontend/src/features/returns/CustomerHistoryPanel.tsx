@@ -1,12 +1,25 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { LoyaltyBox } from '@/features/customers/LoyaltyBox'
 import { api } from '@/lib/api'
 import { formatMoney } from '@/lib/format'
 import type { CustomerHistory } from '@/lib/types'
+import { useAuthStore } from '@/stores/auth'
 
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-IN') : '—')
 
 /** What a customer has bought and returned, newest first. */
 export function CustomerHistoryPanel({ customerId }: { customerId: string }) {
+  const qc = useQueryClient()
+  const canWrite = useAuthStore((s) => s.can('customer:write'))
+  const optOut = useMutation({
+    mutationFn: () =>
+      api(`/customers/${customerId}/opt-out`, 'POST', { note: 'Recorded at the counter' }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['customer-history', customerId] })
+      void qc.invalidateQueries({ queryKey: ['customers'] })
+      void qc.invalidateQueries({ queryKey: ['segments'] })
+    },
+  })
   const q = useQuery({
     queryKey: ['customer-history', customerId],
     queryFn: () => api<CustomerHistory>(`/customers/${customerId}/history`),
@@ -32,6 +45,21 @@ export function CustomerHistoryPanel({ customerId }: { customerId: string }) {
           </div>
         ))}
       </div>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-ws-muted">
+          {h.customer.marketing_consent ? 'Agreed to receive offers' : 'Does not receive offers'}
+        </span>
+        {h.customer.marketing_consent && canWrite && (
+          <button
+            className="text-xs text-ws-blue underline"
+            disabled={optOut.isPending}
+            onClick={() => optOut.mutate()}
+          >
+            Record that they asked to stop
+          </button>
+        )}
+      </div>
+      <LoyaltyBox customerId={customerId} name={h.customer.name} />
       {h.purchases.length === 0 ? (
         <p className="text-sm text-ws-muted">No purchases yet.</p>
       ) : (

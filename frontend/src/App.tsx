@@ -1,6 +1,8 @@
 import { useEffect } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AdminPage } from '@/features/admin/AdminPage'
+import { CampaignsPage } from '@/features/campaigns/CampaignsPage'
+import { ExpensesPage } from '@/features/expenses/ExpensesPage'
 import { RegisterPage } from '@/features/register/RegisterPage'
 import { ReturnsPage } from '@/features/returns/ReturnsPage'
 import { ChangePasswordPage } from '@/features/auth/ChangePasswordPage'
@@ -71,6 +73,22 @@ export default function App() {
             element={
               <RequirePermission permission="return:create">
                 <ReturnsPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="campaigns"
+            element={
+              <RequirePermission permission="campaign:read">
+                <CampaignsPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="expenses"
+            element={
+              <RequirePermission permission="expense:read">
+                <ExpensesPage />
               </RequirePermission>
             }
           />

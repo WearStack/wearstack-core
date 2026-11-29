@@ -1,4 +1,5 @@
 from app.models.audit import AuditLog
+from app.models.campaigns import Campaign, CampaignRecipient, ConsentEvent
 from app.models.catalog import (
     Brand,
     Category,
@@ -7,6 +8,7 @@ from app.models.catalog import (
     ProductVariant,
     TaxRate,
 )
+from app.models.expenses import Expense
 from app.models.iam import (
     Permission,
     RefreshToken,
@@ -16,6 +18,7 @@ from app.models.iam import (
     UserStoreAccess,
 )
 from app.models.inventory import Inventory, StockMovement
+from app.models.loyalty import LoyaltyEntry
 from app.models.parties import Customer, Supplier
 from app.models.purchasing import Purchase, PurchaseItem
 from app.models.register import RegisterEntry, RegisterSession
@@ -28,11 +31,16 @@ __all__ = [
     "AuditLog",
     "Brand",
     "Business",
+    "Campaign",
+    "CampaignRecipient",
     "Category",
+    "ConsentEvent",
     "Customer",
     "Device",
     "GstDocument",
+    "Expense",
     "Inventory",
+    "LoyaltyEntry",
     "InvoiceSequence",
     "Payment",
     "Permission",

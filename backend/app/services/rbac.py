@@ -50,3 +50,22 @@ def accessible_store_ids(db: Session, user: User, role: Role) -> set[uuid.UUID]:
     return set(
         db.scalars(select(UserStoreAccess.store_id).where(UserStoreAccess.user_id == user.id))
     )
+
+
+def grant_missing_defaults(db: Session) -> int:
+    """Brings every business's system roles up to the current defaults. Additive only: it adds
+    permissions that were introduced after a role was created, and never removes any. System roles
+    cannot be edited, so "the defaults" is exactly what they should hold. Returns how many grants
+    were added. Run it from any migration that adds permissions."""
+    perms = sync_permissions(db)
+    added = 0
+    for role in db.scalars(select(Role).where(Role.is_system.is_(True))):
+        wanted = DEFAULT_ROLES.get(role.name)
+        if wanted is None:
+            continue
+        have = permission_codes(db, role.id)
+        for code in sorted(wanted - have):
+            db.add(RolePermission(role_id=role.id, permission_id=perms[code].id))
+            added += 1
+    db.flush()
+    return added

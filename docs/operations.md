@@ -113,6 +113,45 @@ shift cannot be changed. Only cash counts: UPI, card and credit-note payments ne
 drawer. A sale synced from an offline till counts in the shift that is open when it reaches the
 server.
 
+## Stock intelligence, expenses and profit
+
+**Reports > Stock ageing / Dead stock / Size & colour / Reorder.** Age is the days since a line
+last sold (or since it first arrived, if it never sold): the system keeps no per-batch arrival
+date, so this is an approximation that answers "which lines are going nowhere?". Dead stock lists
+lines with no sale for 30-365 days, biggest cash tied up first. Size & colour is net of returns.
+Reorder suggestions are `sales per day x cover days - stock on hand`; they are a prompt to
+review, not an order, and know nothing about seasons or supplier minimums.
+
+**Expenses** (rent, salaries and so on) are recorded per store and date. They are never edited or
+deleted: a mistake is voided with a reason. **Profit and loss** is net sales (before GST, net of
+returns) minus cost of goods minus expenses. It is only as good as the cost prices on your
+products. Expenses are sensitive, so only Owners get them by default; grant `expense:read` /
+`expense:write` through a custom role.
+
+## Loyalty points and segments
+
+Customers earn 1 point per Rs.100 paid (change with `LOYALTY_POINTS_PER_100`) and a point is worth
+Rs.1 when spent (`LOYALTY_RUPEES_PER_POINT`). At the till, choose the customer and enter points to
+spend: they pay part or all of the sale, and no points are earned on the part paid with points.
+Spending points needs a connection (the balance lives on the server). A return takes back the
+points the returned goods earned, never below zero. Managers can adjust points by hand, always with
+a reason. Every change is in an append-only ledger.
+
+Customers are grouped automatically into **high value, repeat, new, lapsed and never bought**
+(Customers > Segments). The thresholds are settings: `SEGMENT_LAPSED_DAYS` (90),
+`SEGMENT_HIGH_VALUE_RUPEES` (10,000 over 12 months, net of returns), `SEGMENT_REPEAT_ORDERS` (2).
+
+## Campaigns (WhatsApp)
+
+Campaigns > New campaign: choose a segment and write the message (`{name}` becomes the first
+name). Only customers who **agreed to receive offers** and have a phone number are included, and
+the screen says how many were left out. Every message ends with how to opt out. Until a WhatsApp
+Business API provider is connected, each recipient gets a click-to-chat link with the message ready
+(and a CSV export); send it, then mark it sent. Anyone who opts out in the meantime (Customers >
+History > "Record that they asked to stop") is held back automatically. Consent changes are kept
+in an append-only history. Marketing messages to people who have not agreed can breach WhatsApp's
+rules and Indian telecom/consumer regulations: keep the consent flag honest.
+
 ## Offline selling
 
 Each till (a browser that has signed in once) keeps a copy of the catalogue, prices, barcodes,

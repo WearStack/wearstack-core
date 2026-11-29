@@ -23,7 +23,7 @@ from app.models import (
     Store,
 )
 from app.modules.sales.schemas import SaleIn
-from app.services import gst
+from app.services import gst, loyalty
 from app.services.audit import record_audit
 from app.services.inventory import InsufficientStock, apply_movement
 from app.services.invoice_numbers import next_number
@@ -279,7 +279,19 @@ def create_sale_in_transaction(
     grand_total = priced.grand_total
 
     credit = options.credit_applied if options else ZERO
-    paid = sum((p.amount for p in body.payments), ZERO) + credit
+    redeemed = body.redeem_points
+    redeemed_value = ZERO
+    if redeemed:
+        if customer is None:
+            raise SaleError(422, "Choose a customer to redeem their loyalty points")
+        loyalty.lock_customer(db, ctx.business_id, customer.id)  # two tills cannot spend them twice
+        have = loyalty.balance(db, customer.id)
+        if redeemed > have:
+            raise SaleError(409, f"{customer.name} has only {have} loyalty points")
+        redeemed_value = loyalty.points_value(redeemed)
+        if redeemed_value > grand_total:
+            raise SaleError(422, "The points are worth more than the sale total")
+    paid = sum((p.amount for p in body.payments), ZERO) + credit + redeemed_value
     if paid != grand_total:
         raise SaleError(
             422, f"Payments total {paid} but the sale total is {grand_total}; they must match"
@@ -371,6 +383,21 @@ def create_sale_in_transaction(
             )
         )
 
+    if redeemed and customer is not None:
+        db.add(
+            Payment(
+                business_id=ctx.business_id,
+                sale_id=sale.id,
+                method="points",
+                amount=redeemed_value,
+                status="confirmed",
+                reference=f"{redeemed} points",
+            )
+        )
+        loyalty.add_entry(
+            db, business_id=ctx.business_id, customer_id=customer.id, kind="redeem",
+            points=-redeemed, user_id=ctx.user.id, sale_id=sale.id, note="Spent on sale",
+        )  # fmt: skip
     if credit > 0:
         db.add(
             Payment(
@@ -382,6 +409,13 @@ def create_sale_in_transaction(
                 reference=options.credit_reference if options else None,
             )
         )
+
+    if customer is not None:
+        # Points are earned on money actually paid: not on points or a credit note used to pay.
+        loyalty.earn_for_sale(
+            db, business_id=ctx.business_id, customer_id=customer.id, sale_id=sale.id,
+            amount_paid=grand_total - redeemed_value - credit, user_id=ctx.user.id,
+        )  # fmt: skip
 
     fy = gst.financial_year(issued.astimezone(IST).date())  # numbered when issued, not when sold
     number = next_number(

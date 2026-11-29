@@ -206,7 +206,7 @@ test.describe.serial('first day in the shop', () => {
     await expect(page.getByText(/CASH ₹1,299\.00/)).toBeVisible()
     await page.getByRole('tab', { name: 'GST' }).click()
     await expect(page.getByRole('cell', { name: '5.00%' })).toBeVisible()
-    await page.getByRole('tab', { name: 'Stock' }).click()
+    await page.getByRole('tab', { name: 'Stock', exact: true }).click()
     await expect(page.getByRole('row', { name: /CLA-L-.* 8/ })).toBeVisible() // 10 - 2 sold
     await expect(page.getByRole('row', { name: /CLA-M-.* 5/ })).toBeVisible() // purchase of 5
   })

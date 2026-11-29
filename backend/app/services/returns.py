@@ -34,7 +34,7 @@ from app.models import (
 )
 from app.modules.returns.schemas import ReturnIn, ReturnLineIn
 from app.modules.sales.schemas import PaymentIn, SaleIn
-from app.services import gst
+from app.services import gst, loyalty
 from app.services.audit import record_audit
 from app.services.inventory import apply_movement
 from app.services.invoice_numbers import next_number
@@ -379,6 +379,10 @@ def _process(db: Session, ctx: AuthContext, body: ReturnIn) -> SaleReturn:
             buyer=invoice.buyer,
         )
     )
+    points_back = loyalty.reverse_for_return(
+        db, business_id=ctx.business_id, sale=sale, return_id=ret.id, credit_total=credit,
+        user_id=ctx.user.id,
+    )  # fmt: skip
     record_audit(
         db,
         business_id=ctx.business_id,
@@ -395,6 +399,7 @@ def _process(db: Session, ctx: AuthContext, body: ReturnIn) -> SaleReturn:
             "restocked": [p.quantity for p in priced.lines if p.restock],
             "damaged": [p.quantity for p in priced.lines if not p.restock],
             **({"override": True} if priced.needs_override else {}),
+            **({"points_taken_back": points_back} if points_back else {}),
         },
     )
     db.flush()

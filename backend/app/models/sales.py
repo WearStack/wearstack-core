@@ -89,7 +89,7 @@ class Payment(UUIDPrimaryKey, Base):
     __tablename__ = "payments"
     __table_args__ = (
         CheckConstraint("amount > 0", name="positive_amount"),
-        CheckConstraint("method IN ('cash','upi','card','credit_note')", name="method"),
+        CheckConstraint("method IN ('cash','upi','card','credit_note','points')", name="method"),
         CheckConstraint("status IN ('pending','confirmed','failed')", name="status"),
     )
 

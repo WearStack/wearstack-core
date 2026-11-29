@@ -16,6 +16,8 @@ import { saveSaleLocally } from './offlineSale'
 import { Payments } from './Payments'
 import { paymentsReady, type PaymentRow } from './paymentRules'
 import { ProductSearch } from './ProductSearch'
+import { RedeemPoints } from './RedeemPoints'
+import { pointsToPaise } from './redeemRules'
 
 interface Done {
   invoice: string
@@ -32,6 +34,8 @@ export function PosPage() {
   const me = useAuthStore((s) => s.me)
   const [payments, setPayments] = useState<PaymentRow[]>([])
   const [done, setDone] = useState<Done | null>(null)
+  const [redeem, setRedeem] = useState(0)
+  const [ratePaise, setRatePaise] = useState(100)
   const showReceipt = usePosStore((s) => s.show)
 
   // Release the invoice's blob URL when it is replaced or the page closes.
@@ -59,6 +63,8 @@ export function PosPage() {
   })
   const total = lines.length > 0 ? quote.data?.grand_total : undefined
   const totalPaise = total ? toPaise(total) : null
+  const redeemedPaise = redeem > 0 ? pointsToPaise(redeem, ratePaise) : 0
+  const payablePaise = totalPaise === null ? null : Math.max(0, totalPaise - redeemedPaise)
   const quoteFresh = !quote.isPlaceholderData && !quote.isError && !!total
 
   const checkout = useMutation({
@@ -69,6 +75,7 @@ export function PosPage() {
           store_id: storeId,
           customer_id: customer?.id ?? null,
           items,
+          redeem_points: redeem,
           payments: payments.map((p) => ({
             method: p.method,
             amount: fromPaise(toPaise(p.amount) ?? 0),
@@ -79,7 +86,8 @@ export function PosPage() {
       } catch (e) {
         // The connection dropped during checkout. The sale may or may not have reached the server;
         // saving it under the same sale key makes either case safe (it is never booked twice).
-        if (e instanceof ApiError && e.network && me && total) {
+        // A sale that spends points cannot be saved for later: the balance lives on the server.
+        if (e instanceof ApiError && e.network && me && total && redeem === 0) {
           const queued = await saveSaleLocally({
             saleKey,
             storeId,
@@ -116,13 +124,17 @@ export function PosPage() {
       })
       clear()
       setPayments([])
+      setRedeem(0)
+      void qc.invalidateQueries({ queryKey: ['loyalty'] })
       void qc.invalidateQueries({ queryKey: ['lookup'] })
       void qc.invalidateQueries({ queryKey: ['stock'] })
     },
   })
 
-  const canComplete =
-    quoteFresh && totalPaise !== null && paymentsReady(payments, totalPaise) && !checkout.isPending
+  const settled =
+    payablePaise !== null &&
+    (payablePaise === 0 ? payments.length === 0 : paymentsReady(payments, payablePaise))
+  const canComplete = quoteFresh && totalPaise !== null && settled && !checkout.isPending
 
   // No connection: sell from the copy of the catalogue on this device.
   if (!online && storeId) return <OfflinePos storeId={storeId} storeName={store?.name ?? ''} />
@@ -181,7 +193,24 @@ export function PosPage() {
             />
             {lines.length > 0 && (
               <>
-                <Payments rows={payments} onChange={setPayments} total={total} />
+                {customer && (
+                  <RedeemPoints
+                    customerId={customer.id}
+                    customerName={customer.name}
+                    total={total}
+                    points={redeem}
+                    onChange={(n) => {
+                      setRedeem(n)
+                      setPayments([])
+                    }}
+                    onRate={setRatePaise}
+                  />
+                )}
+                <Payments
+                  rows={payments}
+                  onChange={setPayments}
+                  total={payablePaise === null ? undefined : fromPaise(payablePaise)}
+                />
                 {checkout.isError && (
                   <p className="text-destructive text-sm">{checkout.error.message}</p>
                 )}
@@ -198,6 +227,7 @@ export function PosPage() {
                     onClick={() => {
                       clear()
                       setPayments([])
+                      setRedeem(0)
                     }}
                   >
                     Clear

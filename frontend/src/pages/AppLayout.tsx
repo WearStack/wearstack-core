@@ -39,12 +39,16 @@ const GROUPS: { title: string; items: Item[] }[] = [
     title: 'RELATIONSHIPS',
     items: [
       { to: '/customers', label: 'Customers', glyph: '♙', permission: 'customer:read' },
+      { to: '/campaigns', label: 'Campaigns', glyph: '✉', permission: 'campaign:read' },
       { to: '/returns', label: 'Returns', glyph: '↻', permission: 'return:create' },
     ],
   },
   {
     title: 'INSIGHTS',
-    items: [{ to: '/reports', label: 'Reports', glyph: '▥', permission: 'report:read' }],
+    items: [
+      { to: '/reports', label: 'Reports', glyph: '▥', permission: 'report:read' },
+      { to: '/expenses', label: 'Expenses', glyph: '₹', permission: 'expense:read' },
+    ],
   },
   {
     title: 'SETTINGS',

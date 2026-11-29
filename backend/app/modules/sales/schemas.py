@@ -34,6 +34,8 @@ class SaleIn(BaseModel):
     customer_id: uuid.UUID | None = None
     items: list[SaleLineIn] = Field(min_length=1, max_length=200)
     payments: list[PaymentIn] = Field(default_factory=list, max_length=10)
+    # Loyalty points the customer spends on this sale (needs a customer). Online only.
+    redeem_points: int = Field(default=0, ge=0, le=1_000_000)
 
 
 class QuoteIn(BaseModel):

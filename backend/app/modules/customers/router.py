@@ -13,6 +13,7 @@ from app.api.deps import AuthContext, require_permission
 from app.db.session import get_db
 from app.models import Customer, GstDocument, ReturnItem, Sale, SaleItem, SaleReturn
 from app.services.audit import record_audit
+from app.services.consent import log_consent
 
 router = APIRouter(prefix="/customers", tags=["customers"])
 
@@ -90,6 +91,11 @@ def create_customer(
     except IntegrityError:
         db.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, "A customer with this phone exists") from None
+    if customer.marketing_consent:
+        log_consent(
+            db, business_id=ctx.business_id, customer_id=customer.id, granted=True,
+            source="created", user_id=ctx.user.id,
+        )  # fmt: skip
     record_audit(
         db,
         business_id=ctx.business_id,
@@ -118,6 +124,10 @@ def update_customer(
         and changes["marketing_consent"] != customer.marketing_consent
     ):
         customer.consent_at = datetime.now(UTC) if changes["marketing_consent"] else None
+        log_consent(
+            db, business_id=ctx.business_id, customer_id=customer.id,
+            granted=bool(changes["marketing_consent"]), source="updated", user_id=ctx.user.id,
+        )  # fmt: skip
     for field, value in changes.items():
         setattr(customer, field, value)
     try:

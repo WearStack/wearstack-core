@@ -3,19 +3,37 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { api } from '@/lib/api'
 import { formatMoney } from '@/lib/format'
+import { useAuthStore } from '@/stores/auth'
 import type { ReportData, Store } from '@/lib/types'
 import { BarChart } from './BarChart'
 import { downloadFile } from './download'
 import { ReportTable } from './ReportTable'
 
-type Tab = 'sales' | 'gst' | 'top-products' | 'stock' | 'purchases'
+type Tab =
+  | 'sales'
+  | 'gst'
+  | 'top-products'
+  | 'stock'
+  | 'purchases'
+  | 'stock-ageing'
+  | 'dead-stock'
+  | 'size-colour'
+  | 'reorder'
+  | 'profit-loss'
 const TABS: { id: Tab; label: string }[] = [
   { id: 'sales', label: 'Sales' },
   { id: 'gst', label: 'GST' },
   { id: 'top-products', label: 'Top products' },
   { id: 'stock', label: 'Stock' },
   { id: 'purchases', label: 'Purchases' },
+  { id: 'stock-ageing', label: 'Stock ageing' },
+  { id: 'dead-stock', label: 'Dead stock' },
+  { id: 'size-colour', label: 'Size & colour' },
+  { id: 'reorder', label: 'Reorder' },
+  { id: 'profit-loss', label: 'Profit & loss' },
 ]
+// Reports that describe stock as it is now, so they have no date range.
+const AS_OF_NOW: Tab[] = ['stock', 'stock-ageing', 'dead-stock', 'reorder']
 
 const iso = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -28,6 +46,7 @@ const SELECT = 'border-input h-9 rounded-md border bg-white px-2 text-sm'
 
 export function ReportsPage() {
   const [tab, setTab] = useState<Tab>('sales')
+  const canSeeProfit = useAuthStore((s) => s.can('expense:read'))
   const [from, setFrom] = useState(daysAgo(29))
   const [to, setTo] = useState(daysAgo(0))
   const [group, setGroup] = useState('day')
@@ -36,19 +55,28 @@ export function ReportsPage() {
   const [breakdown, setBreakdown] = useState('period')
   const [lowOnly, setLowOnly] = useState(false)
   const [hideZero, setHideZero] = useState(false)
+  const [idleDays, setIdleDays] = useState('90')
+  const [cover, setCover] = useState('30')
+  const [velocityDays, setVelocityDays] = useState('30')
   const [busy, setBusy] = useState<string | null>(null)
   const [downloadError, setDownloadError] = useState<string | null>(null)
   const stores = useQuery({ queryKey: ['stores'], queryFn: () => api<Store[]>('/stores') })
 
   const params = new URLSearchParams()
-  if (tab !== 'stock') {
+  const asOfNow = AS_OF_NOW.includes(tab)
+  if (!asOfNow) {
     params.set('from', from)
     params.set('to', to)
   }
   if (storeId) params.set('store_id', storeId)
-  if (tab === 'sales' || tab === 'purchases') params.set('group', group)
+  if (tab === 'sales' || tab === 'purchases' || tab === 'profit-loss') params.set('group', group)
   if (tab === 'top-products') params.set('rank', rank)
   if (tab === 'purchases') params.set('breakdown', breakdown)
+  if (tab === 'dead-stock') params.set('days', idleDays)
+  if (tab === 'reorder') {
+    params.set('days', velocityDays)
+    params.set('cover', cover)
+  }
   if (tab === 'stock') {
     if (lowOnly) params.set('low_only', 'true')
     if (hideZero) params.set('hide_zero', 'true')
@@ -64,7 +92,7 @@ export function ReportsPage() {
     setBusy(ext)
     setDownloadError(null)
     try {
-      const span = tab === 'stock' ? '' : `-${from}_to_${to}`
+      const span = asOfNow ? '' : `-${from}_to_${to}`
       await downloadFile(`/reports/${tab}.${ext}?${query}`, `${tab}${span}.${ext}`)
     } catch (e) {
       setDownloadError(e instanceof Error ? e.message : 'Download failed')
@@ -84,11 +112,13 @@ export function ReportsPage() {
     <div className="space-y-4">
       <div>
         <h1 className="text-2xl font-semibold text-ws-ink">Reports</h1>
-        <p className="text-sm text-ws-muted">Sales, GST, stock and purchases for your stores.</p>
+        <p className="text-sm text-ws-muted">
+          Sales, GST, stock, purchases and what to buy next for your stores.
+        </p>
       </div>
 
       <div role="tablist" className="flex flex-wrap gap-1 border-b border-ws-line">
-        {TABS.map((t) => (
+        {TABS.filter((t) => t.id !== 'profit-loss' || canSeeProfit).map((t) => (
           <button
             key={t.id}
             role="tab"
@@ -102,7 +132,7 @@ export function ReportsPage() {
       </div>
 
       <div className="flex flex-wrap items-end gap-3 rounded-xl border border-ws-line bg-white p-3">
-        {tab !== 'stock' && (
+        {!asOfNow && (
           <>
             <label className="space-y-1 text-xs text-ws-muted">
               From
@@ -137,7 +167,7 @@ export function ReportsPage() {
             </div>
           </>
         )}
-        {(tab === 'sales' || tab === 'purchases') && (
+        {(tab === 'sales' || tab === 'purchases' || tab === 'profit-loss') && (
           <label className="space-y-1 text-xs text-ws-muted">
             Group by
             <select
@@ -176,6 +206,57 @@ export function ReportsPage() {
               <option value="supplier">By supplier</option>
             </select>
           </label>
+        )}
+        {tab === 'dead-stock' && (
+          <label className="space-y-1 text-xs text-ws-muted">
+            No sale for
+            <select
+              className={`${SELECT} block`}
+              aria-label="Days without a sale"
+              value={idleDays}
+              onChange={(e) => setIdleDays(e.target.value)}
+            >
+              {['30', '60', '90', '180', '365'].map((d) => (
+                <option key={d} value={d}>
+                  {d} days
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {tab === 'reorder' && (
+          <>
+            <label className="space-y-1 text-xs text-ws-muted">
+              Based on sales of the last
+              <select
+                className={`${SELECT} block`}
+                aria-label="Sales window"
+                value={velocityDays}
+                onChange={(e) => setVelocityDays(e.target.value)}
+              >
+                {['30', '60', '90'].map((d) => (
+                  <option key={d} value={d}>
+                    {d} days
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1 text-xs text-ws-muted">
+              Stock should last
+              <select
+                className={`${SELECT} block`}
+                aria-label="Days of cover"
+                value={cover}
+                onChange={(e) => setCover(e.target.value)}
+              >
+                {['14', '30', '45', '60', '90'].map((d) => (
+                  <option key={d} value={d}>
+                    {d} days
+                  </option>
+                ))}
+              </select>
+            </label>
+          </>
         )}
         {tab === 'stock' && (
           <>
@@ -263,6 +344,48 @@ export function ReportsPage() {
         <p className="rounded-md bg-[#fff0e3] p-3 text-sm text-[#a84e0d]" role="status">
           {String(meta.lines_without_cost)} sold line(s) have no cost price recorded, so gross
           margin is overstated. Add cost prices to your products or record purchases.
+        </p>
+      )}
+      {tab === 'profit-loss' && report.data?.totals && (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Kpi label="Net sales (before GST)" value={formatMoney(report.data.totals.sales)} />
+            <Kpi label="Gross margin" value={formatMoney(report.data.totals.margin)} tone="blue" />
+            <Kpi label="Expenses" value={formatMoney(report.data.totals.expenses)} />
+            <Kpi
+              label="Net profit"
+              value={formatMoney(report.data.totals.profit)}
+              tone="orange"
+              sub={`${String(meta.profit_percent ?? 0)}% of net sales`}
+            />
+          </div>
+          {Array.isArray(meta.by_category) && meta.by_category.length > 0 && (
+            <p className="text-sm text-ws-muted">
+              Expenses:{' '}
+              {(meta.by_category as { category: string; amount: string }[])
+                .map((c) => `${c.category} ${formatMoney(c.amount)}`)
+                .join(' · ')}
+            </p>
+          )}
+        </>
+      )}
+      {tab === 'stock-ageing' && Array.isArray(meta.bands) && (
+        <div className="grid gap-3 sm:grid-cols-4">
+          {(meta.bands as { band: string; units: number; value: string }[]).map((b) => (
+            <Kpi
+              key={b.band}
+              label={b.band}
+              value={formatMoney(b.value)}
+              sub={`${b.units} unit${b.units === 1 ? '' : 's'} at cost`}
+              tone={b.band === 'Over 90 days' ? 'orange' : undefined}
+            />
+          ))}
+        </div>
+      )}
+      {tab === 'dead-stock' && report.data && (
+        <p className="text-sm text-ws-muted" role="status">
+          {String(meta.lines ?? 0)} line(s) with no sale for {idleDays}+ days, tying up{' '}
+          <b className="text-ws-ink">{formatMoney(String(meta.tied_up ?? 0))}</b> at cost.
         </p>
       )}
       {salesRows.length > 1 && (

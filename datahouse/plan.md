@@ -75,7 +75,8 @@ Decisions taken: a refund is the **price paid** on the original invoice line (af
 - Customer purchase history view.
 - **Exit:** originals untouched; every return/exchange traceable and stock-correct.
 
-### Phase 7 — Intelligence & Retention (Later)
+### Phase 7 — Intelligence & Retention — BUILT 2026-11-29
+Decisions taken: loyalty = 1 point per Rs.100 of net spend, 1 point = Rs.1 when redeemed (settings `LOYALTY_POINTS_PER_100`, `LOYALTY_RUPEES_PER_POINT`); redemption is online-only; campaigns are prepared as consent-checked, click-to-chat WhatsApp messages plus a CSV (the WhatsApp Business API sender is not connected: needs a Meta-approved account and templates); no Celery/Redis (reports are fast enough). Expenses are sensitive, so Managers do not get `expense:*` by default.
 - Stock ageing, dead stock, size/colour analytics, reorder suggestions from sales velocity.
 - Margin reporting (cost + discounts + returns + `expenses`).
 - Customer segmentation, loyalty points, WhatsApp campaigns with consent tracking.
